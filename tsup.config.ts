@@ -4,7 +4,11 @@ import * as preset from "tsup-preset-solid"
 const preset_options: preset.PresetOptions = {
 	entries: {entry: "src/index.tsx"},
 	drop_console: true,
-	cjs: true,
+	// Solid 2.0 moved runtime helpers (createComponent, mergeProps) out of
+	// `solid-js/web` into `@solidjs/web`. We ship ESM + .jsx only (no CJS) and
+	// force babel-preset-solid@2.0.0-rc.0 via pnpm.overrides so the emitted
+	// import path is `@solidjs/web` (see package.json).
+	cjs: false,
 }
 
 export default tsup.defineConfig(config => {

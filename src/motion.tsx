@@ -1,25 +1,20 @@
-import {Dynamic} from "solid-js/web"
-import {useContext, splitProps, JSX, createContext} from "solid-js"
-import {combineStyle} from "@solid-primitives/props"
+import {createComponent, dynamic, type JSX} from "@solidjs/web"
+import {createContext, createSignal, type FlowProps} from "solid-js"
 import {MotionState} from "@motionone/dom"
 
 import type {MotionComponentProps, MotionProxy, MotionProxyComponent} from "./types.js"
 import {createAndBindMotionState} from "./primitives.js"
-import {PresenceContext} from "./presence.jsx"
 
-const OPTION_KEYS = [
-	"initial",
-	"animate",
-	"inView",
-	"inViewOptions",
-	"hover",
-	"press",
-	"variants",
-	"transition",
-	"exit",
-] as const
-
-const ATTR_KEYS = ["tag"] as const
+/** Inlined from @solid-primitives/props — merges two CSS style values */
+function combineStyle(
+	a: JSX.CSSProperties | string | undefined,
+	b: Record<string, string> | undefined,
+): JSX.CSSProperties | string {
+	if (!a) return b as any
+	if (!b) return a
+	if (typeof a === "string") return a
+	return {...a, ...b}
+}
 
 export const ParentContext = createContext<MotionState>()
 
@@ -31,28 +26,50 @@ export const MotionComponent = (
 		style?: JSX.CSSProperties | string
 	},
 ): JSX.Element => {
-	const [options, , attrs] = splitProps(props, OPTION_KEYS, ATTR_KEYS)
+	const {
+		initial,
+		animate,
+		inView,
+		inViewOptions,
+		hover,
+		press,
+		variants,
+		transition,
+		exit,
+		tag,
+		ref,
+		style: propStyle,
+		children,
+		...attrs
+	} = props
 
-	const [state, style] = createAndBindMotionState(
-		() => root,
+	const options = {initial, animate, inView, inViewOptions, hover, press, variants, transition, exit}
+
+	let root = createSignal<Element | undefined>(undefined)
+
+	const [state, motionStyle] = createAndBindMotionState(
+		() => root[0](),
 		() => ({...options}),
-		useContext(PresenceContext),
-		useContext(ParentContext),
+		undefined,
 	)
 
-	let root!: Element
+	const Tag = dynamic(() => tag || "div")
+
+	// `tag` is destructured out above, so `attrs` (a plain object built by the
+	// proxy) never carries it — no `tag` attribute leaks onto the element.
 	return (
-		<ParentContext.Provider value={state}>
-			<Dynamic
+		<ParentContext value={state}>
+			<Tag
 				{...attrs}
 				ref={(el: Element) => {
-					root = el
-					props.ref?.(el)
+					root[1](el)
+					ref?.(el)
 				}}
-				component={props.tag || "div"}
-				style={combineStyle(props.style, style)}
-			/>
-		</ParentContext.Provider>
+				style={combineStyle(propStyle, motionStyle)}
+			>
+				{children}
+			</Tag>
+		</ParentContext>
 	)
 }
 
@@ -85,5 +102,15 @@ export const MotionComponent = (
 export const Motion = new Proxy(MotionComponent, {
 	get:
 		(_, tag: string): MotionProxyComponent<any> =>
-		props => <MotionComponent {...props} tag={tag} />,
+		(props: any) => {
+			// Build a *plain* object from the (possibly proxied) Solid props so the
+			// element `tag` is a normal own property and every motion prop
+			// (`initial`, `animate`, ...) is carried over. Passing a plain object
+			// means MotionComponent's rest-destructure cleanly excludes `tag`
+			// instead of leaving a getter that `dynamic` re-applies as an attribute.
+			const merged: Record<string, unknown> = {}
+			for (const key of Object.keys(props)) merged[key] = props[key]
+			merged["tag"] = tag
+			return createComponent(MotionComponent, merged as any)
+		},
 }) as MotionProxy

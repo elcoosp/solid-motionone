@@ -8,6 +8,7 @@ module.exports = babelJest.default.createTransformer({
 			{
 				generate: "ssr",
 				hydratable: true,
+				jsxImportSource: "@solidjs/web",
 			},
 		],
 		["@babel/preset-typescript", {onlyRemoveTypeImports: true}],

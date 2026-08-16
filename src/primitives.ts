@@ -1,14 +1,18 @@
 import {createMotionState, createStyles, MotionState, style} from "@motionone/dom"
-import {Accessor, createEffect, onCleanup, useContext} from "solid-js"
+import {Accessor, createEffect} from "solid-js"
 
-import {PresenceContext, PresenceContextState} from "./presence.jsx"
 import {Options} from "./types.js"
+
+export interface MotionPresenceState {
+	initial: boolean
+	mount: Accessor<boolean>
+}
 
 /** @internal */
 export function createAndBindMotionState(
-	el: () => Element,
+	el: () => Element | undefined,
 	options: Accessor<Options>,
-	presence_state?: PresenceContextState,
+	presence_state?: MotionPresenceState,
 	parent_state?: MotionState,
 ): [MotionState, ReturnType<typeof createStyles>] {
 	const state = createMotionState(
@@ -16,25 +20,29 @@ export function createAndBindMotionState(
 		parent_state,
 	)
 
-	createEffect(() => {
-		/*
-		Motion components under <Presence exitBeforeEnter> should wait before animating in
-		this is done with additional signal, because effects will still run immediately
-		*/
-		if (presence_state && !presence_state.mount()) return
+	createEffect(
+		() => ({
+			skip: presence_state ? !presence_state.mount() : false,
+			element: el(),
+		}),
+		({skip, element}) => {
+			if (skip || !element) return
 
-		const el_ref = el(),
-			unmount = state.mount(el_ref)
+			const unmount = state.mount(element)
 
-		createEffect(() => state.update(options()))
+			createEffect(
+				() => options(),
+				(opts) => state.update(opts),
+			)
 
-		onCleanup(() => {
-			if (presence_state && options().exit) {
-				state.setActive("exit", true)
-				el_ref.addEventListener("motioncomplete", unmount)
-			} else unmount()
-		})
-	})
+			return () => {
+				if (presence_state && options().exit) {
+					state.setActive("exit", true)
+					element.addEventListener("motioncomplete", unmount)
+				} else unmount()
+			}
+		},
+	)
 
 	return [state, createStyles(state.getTarget())] as const
 }
@@ -44,13 +52,13 @@ export function createAndBindMotionState(
  *
  * @param target Target Element to animate.
  * @param options Options to effect the animation.
- * @param presenceState Optional PresenceContext override, defaults to current parent.
+ * @param presenceState Optional PresenceContext override.
  * @returns Object to access MotionState
  */
 export function createMotion(
 	target: Element,
 	options: Accessor<Options> | Options,
-	presenceState?: PresenceContextState,
+	presenceState?: MotionPresenceState,
 ): MotionState {
 	const [state, styles] = createAndBindMotionState(
 		() => target,
@@ -72,5 +80,5 @@ export function createMotion(
  * @param props Options to effect the animation.
  */
 export function motion(el: Element, props: Accessor<Options>): void {
-	createMotion(el, props, useContext(PresenceContext))
+	createMotion(el, props)
 }

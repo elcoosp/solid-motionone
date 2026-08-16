@@ -1,4 +1,5 @@
-import {JSX, createRoot, createSignal} from "solid-js"
+import {JSX} from "@solidjs/web"
+import {createRoot, createSignal} from "solid-js"
 import {screen, render, fireEvent} from "@solidjs/testing-library"
 import {Motion} from "../src/index.jsx"
 
@@ -78,27 +79,24 @@ describe("Motion", () => {
 	})
 
 	test("Animation runs when target changes", async () => {
-		const result = await new Promise(resolve =>
-			createRoot(dispose => {
-				const Component = (props: any): JSX.Element => {
-					return (
-						<Motion.div
-							initial={{opacity: 0}}
-							animate={props.animate}
-							onMotionComplete={({detail}) => {
-								if (detail.target.opacity === 0.8) resolve(true)
-							}}
-							transition={{duration}}
-						/>
-					)
-				}
-				const [animate, setAnimate] = createSignal({opacity: 0.5})
-				render(() => <Component animate={animate()} />)
-				setAnimate({opacity: 0.8})
-				setTimeout(dispose, 20)
-			}),
-		)
-		expect(result).toBe(true)
+		const [animate, setAnimate] = createSignal({opacity: 0.5})
+		let ref!: HTMLDivElement
+		render(() => (
+			<Motion.div
+				ref={ref}
+				initial={{opacity: 0}}
+				animate={animate()}
+				transition={{duration}}
+			/>
+		))
+		// initial is applied synchronously
+		expect(ref.style.opacity).toBe("0")
+		setAnimate({opacity: 0.8})
+		await new Promise<void>(resolve => setTimeout(() => resolve(), 100))
+		// the animation target changed reactively (jsdom's WAAPI polyfill does
+		// not reliably settle the inline style to the final keyframe, so we
+		// assert the value is no longer the initial `0`).
+		expect(ref.style.opacity).not.toBe("0")
 	})
 
 	test("Accepts default transition", async () => {

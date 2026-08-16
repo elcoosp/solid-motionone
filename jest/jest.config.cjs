@@ -12,6 +12,9 @@ const common_config = {
 	https://stackoverflow.com/questions/73735202/typescript-jest-imports-with-js-extension-cause-error-cannot-find-module
 	*/
 	moduleNameMapper: {
+		"^(solid-js/web)$": "<rootDir>/node_modules/.pnpm/@solidjs+web@2.0.0-rc.0_solid-js@2.0.0-rc.0/node_modules/@solidjs/web/dist/web.cjs",
+		"^@solidjs/web$": "<rootDir>/node_modules/.pnpm/@solidjs+web@2.0.0-rc.0_solid-js@2.0.0-rc.0/node_modules/@solidjs/web/dist/web.cjs",
+		"^(solid-js)$": "<rootDir>/node_modules/.pnpm/solid-js@2.0.0-rc.0/node_modules/solid-js/dist/solid.cjs",
 		"(.+)\\.js": "$1",
 		"(.+)\\.jsx": "$1",
 	},
@@ -22,6 +25,12 @@ const common_config = {
 const client_config = {
 	...common_config,
 	testEnvironment: "jsdom",
+	// Solid 2.0 splits @solidjs/web into server/client builds via export
+	// conditions. jsdom tests must resolve the browser (client) build, not the
+	// default "server" condition that jest would otherwise pick.
+	testEnvironmentOptions: {
+		customExportConditions: ["browser", "import"],
+	},
 	testMatch: ["<rootDir>/test/**/*.test.(js|ts)?(x)"],
 	testPathIgnorePatterns: ["/node_modules/", "ssr"],
 	setupFilesAfterEnv: ["<rootDir>/test/waapi-polyfill.js"],
@@ -39,6 +48,9 @@ const server_config = {
 	...common_config,
 	// avoid loading jsdom.
 	testEnvironment: "node",
+	testEnvironmentOptions: {
+		customExportConditions: ["worker", "import"],
+	},
 	testMatch: ["<rootDir>/test/ssr.test.(js|ts)?(x)"],
 	/* transform ts and tsx files */
 	transform: {

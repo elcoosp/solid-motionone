@@ -1,6 +1,7 @@
 import type * as motionone from "@motionone/dom"
 import type {PropertiesHyphen} from "csstype"
-import type {JSX, ParentProps} from "solid-js"
+import type {JSX} from "@solidjs/web"
+import type {ParentProps} from "solid-js"
 
 export type {VariantDefinition, Options} from "@motionone/dom"
 
@@ -49,14 +50,6 @@ export type MotionProxyComponent<T> = (props: T & MotionComponentProps) => JSX.E
 export type MotionProxy = MotionComponent & {
 	// <Motion.div />
 	[K in keyof JSX.IntrinsicElements]: MotionProxyComponent<JSX.IntrinsicElements[K]>
-}
-
-declare module "solid-js" {
-	namespace JSX {
-		interface Directives {
-			motion: motionone.Options
-		}
-	}
 }
 
 // export only here so the `JSX` import won't be shaken off the tree:
