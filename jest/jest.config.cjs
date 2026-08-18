@@ -12,9 +12,12 @@ const common_config = {
 	https://stackoverflow.com/questions/73735202/typescript-jest-imports-with-js-extension-cause-error-cannot-find-module
 	*/
 	moduleNameMapper: {
-		"^(solid-js/web)$": "<rootDir>/node_modules/.pnpm/@solidjs+web@2.0.0-rc.0_solid-js@2.0.0-rc.0/node_modules/@solidjs/web/dist/web.cjs",
-		"^@solidjs/web$": "<rootDir>/node_modules/.pnpm/@solidjs+web@2.0.0-rc.0_solid-js@2.0.0-rc.0/node_modules/@solidjs/web/dist/web.cjs",
-		"^(solid-js)$": "<rootDir>/node_modules/.pnpm/solid-js@2.0.0-rc.0/node_modules/solid-js/dist/solid.cjs",
+		// Solid 2.0 ships ESM-only; jest (CJS) needs the compiled .cjs builds.
+		// Point at the top-level package symlink (not the hashed .pnpm path) so
+		// this survives version bumps and pnpm store-layout changes.
+		"^(solid-js/web)$": "<rootDir>/node_modules/@solidjs/web/dist/web.cjs",
+		"^@solidjs/web$": "<rootDir>/node_modules/@solidjs/web/dist/web.cjs",
+		"^(solid-js)$": "<rootDir>/node_modules/solid-js/dist/solid.cjs",
 		"(.+)\\.js": "$1",
 		"(.+)\\.jsx": "$1",
 	},
